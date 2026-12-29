@@ -1,0 +1,6 @@
+spacy
+janome
+kiwipiepy
+tqdm
+supabase
+google-genai

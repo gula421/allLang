@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Raw frequency data & local outputs
+data/*.txt
+output/*.json
+
+# OS
+.DS_Store
+Thumbs.db
