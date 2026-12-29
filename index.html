@@ -549,7 +549,7 @@
       for (const lang of langs) {
         const [{ count: totalCount }, { count: savedCount }] = await Promise.all([
           sb.from("langbank_words").select("*", { count: "exact", head: true }).eq("lang", lang),
-          sb.from("langbank_words").select("*", { count: "exact", head: true }).eq("lang", lang).in_("status", ["saved", "mastered"]),
+          sb.from("langbank_words").select("*", { count: "exact", head: true }).eq("lang", lang).in("status", ["saved", "mastered"]),
         ]);
         bankStats[lang].total = totalCount || 3000;
         bankStats[lang].saved = savedCount || 0;
