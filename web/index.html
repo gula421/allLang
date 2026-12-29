@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>語言存錢筒 · Language Bank</title>
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 16px 60px;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .date-badge {
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .refresh-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .refresh-btn:hover { background: var(--accent-soft); }
+
+    /* 存摺儀表板 */
+    .bank-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .bank-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .bank-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .bank-lang { font-weight: 700; font-size: 0.95rem; }
+
+    .bank-count {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-bg {
+      height: 7px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    /* 主視圖切換 (今日任務 / 歷史存摺) */
+    .view-nav {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* 控制列 */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: #e5e7eb;
+      padding: 3px;
+      border-radius: 10px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    .toggle-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .toggle-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .search-input {
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      width: 240px;
+      max-width: 100%;
+    }
+
+    /* 日期分隔標題 */
+    .date-section-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 18px 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .date-section-title::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* 雙胞胎句子卡片 */
+    .sentence-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+      transition: border-color 0.2s ease;
+    }
+
+    .sentence-card.interest-card {
+      border-left: 4px solid #f59e0b;
+    }
+
+    .sentence-card.saved {
+      border-color: #a7f3d0;
+      background: #fcfffd;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .target-words {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .type-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .type-badge.principal {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .type-badge.interest {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    .word-chip {
+      font-size: 0.78rem;
+      background: #f3f4f6;
+      color: #374151;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .twin-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 680px) {
+      .twin-grid { grid-template-columns: 1fr; }
+    }
+
+    .lang-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #fafafa;
+    }
+
+    .lang-box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .lang-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .tts-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .tts-btn:hover { background: var(--accent-soft); }
+
+    .sentence-text {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .reading-text {
+      font-size: 0.88rem;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .hidden { display: none !important; }
+
+    .hanja-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .hanja-tag {
+      font-size: 0.76rem;
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid #fde68a;
+      padding: 1px 8px;
+      border-radius: 6px;
+    }
+
+    .translation {
+      font-size: 0.92rem;
+      color: #374151;
+      margin-bottom: 10px;
+    }
+
+    .tips-box {
+      background: var(--accent-soft);
+      border-left: 3px solid var(--accent);
+      padding: 9px 12px;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.85rem;
+      color: #1e3a8a;
+      margin-bottom: 10px;
+    }
+
+    .grammar-note {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .save-btn {
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .save-btn.interest-btn {
+      background: #d97706;
+    }
+
+    .save-btn.done {
+      background: var(--green-soft);
+      color: var(--green);
+      cursor: default;
+    }
+
+    .save-btn:disabled {
+      opacity: 0.75;
+      cursor: default;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 20px;
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    .error-banner {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>💰 語言存錢筒 Language Bank</h1>
+      <div class="header-right">
+        <span class="date-badge" id="todayBadge">載入中...</span>
+        <button class="refresh-btn" id="refreshBtn" title="重新整理">↻ 重新整理</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner hidden"></div>
+
+    <!-- 存摺總覽 -->
+    <section class="bank-grid" id="bankGrid"></section>
+
+    <!-- 主視圖切換 -->
+    <nav class="view-nav">
+      <button class="nav-btn active" data-view="today">📌 今日任務</button>
+      <button class="nav-btn" data-view="history">📖 歷史存摺</button>
+    </nav>
+
+    <!-- 控制列 -->
+    <div class="toolbar">
+      <div class="tabs">
+        <button class="tab-btn" data-group="all" id="tabAll" style="display:none;">全部</button>
+        <button class="tab-btn active" data-group="asia" id="tabAsia">東亞組 (JP ↔ KR)</button>
+        <button class="tab-btn" data-group="romance" id="tabRomance">羅曼組 (FR ↔ IT)</button>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <input type="text" id="searchInput" class="search-input hidden" placeholder="搜尋單字、漢字或翻譯..." />
+        <button class="toggle-btn active" id="toggleReadingBtn">顯示假名 / 拼音</button>
+      </div>
+    </div>
+
+    <!-- 卡片列表 -->
+    <main id="cardList">
+      <div class="empty-state">正在從 Supabase 讀取資料...</div>
+    </main>
+  </div>
+
+  <script>
+    // ==========================================
+    // 請填入你的 Supabase Project URL 與 Anon Key
+    // ==========================================
+    const SUPABASE_URL = "https://rjlxackkunaffaxnnuih.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_B6e9qaGgfe0qDzZ-WltwPQ_tKFGf6lO";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // 取得本地今天日期 (YYYY-MM-DD)
+    const now = new Date();
+    const TODAY = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    document.getElementById("todayBadge").textContent = TODAY;
+
+    const langLabels = {
+      jp: "日本語 JP",
+      kr: "한국어 KR",
+      fr: "Français FR",
+      it: "Italiano IT",
+    };
+
+    const langToTTS = { jp: "ja-JP", kr: "ko-KR", fr: "fr-FR", it: "it-IT" };
+
+    // 狀態
+    const bankStats = {
+      jp: { saved: 0, total: 3000 },
+      kr: { saved: 0, total: 3000 },
+      fr: { saved: 0, total: 3000 },
+      it: { saved: 0, total: 3000 },
+    };
+
+    let allLogs = [];
+    let currentView = "today"; // "today" | "history"
+    let currentGroup = "asia"; // "all" | "asia" | "romance"
+    let showReading = true;
+    let searchQuery = "";
+
+    function showError(msg) {
+      const el = document.getElementById("errorBanner");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function clearError() {
+      const el = document.getElementById("errorBanner");
+      el.classList.add("hidden");
+    }
+
+    function getGroup(lang) {
+      return lang === "jp" || lang === "kr" ? "asia" : "romance";
+    }
+
+    function escapeAttr(str) {
+      return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    function speak(text, langCode) {
+      if (!("speechSynthesis" in window)) {
+        alert("此瀏覽器不支援語音朗讀。");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = langToTTS[langCode] || "en-US";
+      utter.rate = 0.92;
+      window.speechSynthesis.speak(utter);
+    }
+
+    // 從 Supabase 讀取各語言「已存入字數」與「總字數」
+    async function loadBankStats() {
+      const langs = ["jp", "kr", "fr", "it"];
+      for (const lang of langs) {
+        const [{ count: totalCount }, { count: savedCount }] = await Promise.all([
+          sb.from("langbank_words").select("*", { count: "exact", head: true }).eq("lang", lang),
+          sb.from("langbank_words").select("*", { count: "exact", head: true }).eq("lang", lang).in_("status", ["saved", "mastered"]),
+        ]);
+        bankStats[lang].total = totalCount || 3000;
+        bankStats[lang].saved = savedCount || 0;
+      }
+      renderBank();
+    }
+
+    // 從 Supabase 讀取每日雙語對照句子紀錄
+    async function loadDailyLogs() {
+      const { data, error } = await sb
+        .from("langbank_daily_logs")
+        .select("id, log_date, primary_lang, paired_lang, target_words, entry_type, content_json, is_completed")
+        .order("log_date", { ascending: false })
+        .order("id", { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      allLogs = (data || []).map(row => ({
+        ...row,
+        group: getGroup(row.primary_lang),
+      }));
+
+      renderCards();
+    }
+
+    async function initData() {
+      clearError();
+      try {
+        await Promise.all([loadBankStats(), loadDailyLogs()]);
+      } catch (err) {
+        console.error(err);
+        showError(`讀取 Supabase 失敗：${err.message || err}。請確認 SUPABASE_URL、SUPABASE_ANON_KEY 與 RLS 權限設定。`);
+        document.getElementById("cardList").innerHTML = `<div class="empty-state">無法載入資料。</div>`;
+      }
+    }
+
+    function renderBank() {
+      const grid = document.getElementById("bankGrid");
+      grid.innerHTML = Object.entries(bankStats).map(([key, info]) => {
+        const pct = info.total > 0 ? Math.min(100, (info.saved / info.total) * 100).toFixed(1) : 0;
+        return `
+          <div class="bank-card">
+            <div class="bank-top">
+              <span class="bank-lang">${langLabels[key]}</span>
+              <span class="bank-count">${info.saved} / ${info.total} 字</span>
+            </div>
+            <div class="progress-bg">
+              <div class="progress-fill" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function buildCardHtml(item) {
+      const c = item.content_json || {};
+      const primary = c.primary || {};
+      const paired = c.paired || {};
+      const isInterest = item.entry_type === "interest";
+
+      const badgeHtml = isInterest
+        ? `<span class="type-badge interest">✨ 利息複習</span>`
+        : `<span class="type-badge principal">💰 本金新字</span>`;
+
+      const btnLabel = isInterest
+        ? (item.is_completed ? "✓ 已領息 (+1 複習)" : "領取利息 (+1 複習)")
+        : (item.is_completed ? "✓ 已存入" : "確認存入");
+
+      const hanjaHtml = (notes) =>
+        Array.isArray(notes) && notes.length
+          ? `<div class="hanja-row">${notes.map(n => `<span class="hanja-tag">${n.word}＝<b>${n.hanja}</b> (${n.meaning})</span>`).join("")}</div>`
+          : "";
+
+      const targetWords = Array.isArray(item.target_words) ? item.target_words : [];
+      const translationZh = primary.translation_zh || paired.translation_zh || "";
+
+      return `
+        <article class="sentence-card ${isInterest ? "interest-card" : ""} ${item.is_completed ? "saved" : ""}">
+          <div class="card-header">
+            <div class="target-words">
+              ${badgeHtml}
+              ${targetWords.map(w => `<span class="word-chip">${w}</span>`).join("")}
+            </div>
+            <span style="font-size:0.78rem; color:var(--muted)">
+              ${item.primary_lang.toUpperCase()} ↔ ${item.paired_lang.toUpperCase()}
+            </span>
+          </div>
+
+          <div class="twin-grid">
+            <div class="lang-box">
+              <div class="lang-box-head">
+                <span class="lang-label">${item.primary_lang} (主)</span>
+                <button class="tts-btn" onclick="speak('${escapeAttr(primary.sentence)}', '${item.primary_lang}')">🔊 朗讀</button>
+              </div>
+              <div class="sentence-text">${primary.sentence || ""}</div>
+              ${primary.reading ? `<div class="reading-text ${showReading ? "" : "hidden"}">${primary.reading}</div>` : ""}
+              ${hanjaHtml(primary.hanja_notes)}
+            </div>
+
+            <div class="lang-box">
+              <div class="lang-box-head">
+                <span class="lang-label">${item.paired_lang} (對照)</span>
+                <button class="tts-btn" onclick="speak('${escapeAttr(paired.sentence)}', '${item.paired_lang}')">🔊 朗讀</button>
+              </div>
+              <div class="sentence-text">${paired.sentence || ""}</div>
+              ${paired.reading ? `<div class="reading-text ${showReading ? "" : "hidden"}">${paired.reading}</div>` : ""}
+              ${hanjaHtml(paired.hanja_notes)}
+            </div>
+          </div>
+
+          ${translationZh ? `<div class="translation">💬 ${translationZh}</div>` : ""}
+          ${c.cognate_tip ? `<div class="tips-box">💡 <b>相似處提示：</b>${c.cognate_tip}</div>` : ""}
+          ${c.grammar_note ? `<div class="grammar-note">📘 ${c.grammar_note}</div>` : ""}
+
+          ${currentView === "today" ? `
+            <div class="card-footer">
+              <button
+                class="save-btn ${isInterest ? "interest-btn" : ""} ${item.is_completed ? "done" : ""}"
+                onclick="markSaved(${item.id}, this)"
+                ${item.is_completed ? "disabled" : ""}
+              >
+                ${btnLabel}
+              </button>
+            </div>
+          ` : ""}
+        </article>
+      `;
+    }
+
+    function renderCards() {
+      const list = document.getElementById("cardList");
+
+      let items = allLogs.filter(d => {
+        if (currentView === "today") return d.log_date === TODAY;
+        return d.is_completed; // 歷史存摺只顯示已存入的紀錄
+      });
+
+      if (currentGroup !== "all") {
+        items = items.filter(d => d.group === currentGroup);
+      }
+
+      if (currentView === "history" && searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        items = items.filter(d => JSON.stringify(d).toLowerCase().includes(q));
+      }
+
+      if (items.length === 0) {
+        const emptyMsg = currentView === "today"
+          ? `今天（${TODAY}）尚無 ${currentGroup === "asia" ? "JP ↔ KR" : "FR ↔ IT"} 的句子，請先確認每日排程已執行。`
+          : "目前沒有符合條件的歷史紀錄。";
+        list.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
+        return;
+      }
+
+      if (currentView === "today") {
+        list.innerHTML = items.map(buildCardHtml).join("");
+      } else {
+        const grouped = items.reduce((acc, item) => {
+          (acc[item.log_date] = acc[item.log_date] || []).push(item);
+          return acc;
+        }, {});
+
+        const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+        list.innerHTML = sortedDates.map(d => `
+          <div class="date-section-title">📅 ${d}（${grouped[d].length} 句）</div>
+          ${grouped[d].map(buildCardHtml).join("")}
+        `).join("");
+      }
+    }
+
+    async function markSaved(id, btnEl) {
+      const item = allLogs.find(d => d.id === id);
+      if (!item || item.is_completed) return;
+
+      btnEl.disabled = true;
+      btnEl.textContent = "更新中...";
+
+      const { error } = await sb
+        .from("langbank_daily_logs")
+        .update({ is_completed: true })
+        .eq("id", id);
+
+      if (error) {
+        console.error(error);
+        showError(`更新失敗：${error.message}`);
+        btnEl.disabled = false;
+        btnEl.textContent = item.entry_type === "interest" ? "領取利息 (+1 複習)" : "確認存入";
+        return;
+      }
+
+      item.is_completed = true;
+      renderCards();
+    }
+
+    // 主視圖切換 (今日任務 / 歷史存摺)
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentView = btn.dataset.view;
+
+        const tabAll = document.getElementById("tabAll");
+        const searchInput = document.getElementById("searchInput");
+
+        if (currentView === "history") {
+          tabAll.style.display = "inline-block";
+          searchInput.classList.remove("hidden");
+          currentGroup = "all";
+        } else {
+          tabAll.style.display = "none";
+          searchInput.classList.add("hidden");
+          currentGroup = "asia";
+        }
+
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.group === currentGroup);
+        });
+        renderCards();
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentGroup = btn.dataset.group;
+        renderCards();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderCards();
+    });
+
+    document.getElementById("toggleReadingBtn").addEventListener("click", (e) => {
+      showReading = !showReading;
+      e.target.classList.toggle("active", showReading);
+      renderCards();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", initData);
+
+    initData();
+  </script>
+</body>
+</html>
